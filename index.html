@@ -510,6 +510,28 @@ h2 {
     flex-wrap: wrap;
   }
 }
+
+/* The drawing buffer may be denser than CSS pixels. Keep layout independent. */
+#view{display:block;width:100%;height:100%;height:100dvh}
+#notice,header,main{pointer-events:none}
+header button,main button,nav{pointer-events:auto}
+main{pointer-events:auto}
+#timer.compact{top:12%;bottom:auto;transform:none;right:3%;padding:8px;width:142px}
+#timer.compact #clock{font-size:18px;padding-right:19px}
+#timer.compact #mini{top:0;right:2px}
+@media(max-width:900px),(max-height:540px){
+ #timer.compact{top:65px}
+ #timer.compact #clock{height:auto;width:auto}
+ #sceneStatus{font-size:10px;padding:6px}
+}
+@media(max-width:540px){
+ #rail{top:auto;bottom:calc(1dvh + 103px);display:flex}
+ #rail button{min-width:40px}
+ #timer.compact{width:116px}
+ #timer:not(.compact){bottom:calc(1dvh + 103px);width:170px}
+ #timer:not(.compact) #go{font-size:12px;padding:5px}
+ #notice{bottom:25%}
+}
 </style>
   <body class="landing">
     <canvas id="view" aria-label="Interactive study room"></canvas>
@@ -1002,8 +1024,8 @@ for (let j = 0; j < 3; j++) {
   );
 }
 const decor = S.children.slice(decorStart);
-box(-0.06, 1.445, -0.13, 0.69, 0.045, 0.48, cream, "Notes").rotation.y = -0.22;
-box(-0.06, 1.478, -0.13, 0.7, 0.013, 0.48, 0x257083, "Notes").rotation.y =
+box(-0.06, 1.445, -0.13, 0.78, 0.045, 0.54, cream, "Notes").rotation.y = -0.22;
+box(-0.06, 1.478, -0.13, 0.79, 0.013, 0.54, 0x257083, "Notes").rotation.y =
   -0.22;
 cyl(-0.24, 1.65, -1.83, 0.13, 0.125, 0.46, 0x1d2c37, "Notes");
 for (let i = 0; i < 5; i++)
@@ -1127,7 +1149,7 @@ let eye = V(2.1, 3.53, 7.5),
 let views = {
   Tasks: [-1, 2.6, 2.25, -0.34, 2, -1],
   Board: [3.6, 3, -0.7, 4, 3, -3.7],
-  Notes: [0.1, 3, 0.55, 2, 2.85, -3],
+  Notes: [0.24, 3.38, 1.89, 0.45, 1.45, -0.3], Books: [0.1, 3, 0.55, 2, 2.85, -3],
   Sounds: [1, 2.9, 0.97, 1.49, 1.5, -0.78],
   Progress: [0.5, 2.72, 0.44, 1, 2.1, -1.7],
   Focus: [3.4, 4.1, -0.4, 4.25, 4.48, -3.7],
@@ -1137,10 +1159,11 @@ views.Chair = [3.3, 2.9, 5.6, 2.12, 1.3, 1.5];
 views.Lamp = [-3, 2.65, 1, -2.16, 2, -1];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 function resize() {
-  R.setPixelRatio(Math.min(devicePixelRatio, 1.4));
-  R.setSize(innerWidth, innerHeight, false);
-  C.aspect = innerWidth / innerHeight;
-  C.fov = Math.max(41, Math.min(78, 65 / C.aspect));
+  const {width,height}=view.getBoundingClientRect();
+  if (!width || !height) return;
+  R.setDrawingBufferSize(width,height,Math.min(devicePixelRatio,1.4,Math.sqrt(2000000/(width*height))));
+  C.aspect = width / height;
+  C.fov = Math.max(46, Math.min(82, 70 / C.aspect));
   C.updateProjectionMatrix();
 }
 resize();
@@ -1166,8 +1189,10 @@ function frame(t) {
     s.position.y = 5.5 - ((i * 2.171 + t * 0.00049) % 4.9);
     m.position.y = 6.08 - m.position.y;
   }
-  C.position.lerp(goal, 0.105);
-  look.lerp(target, 0.105);
+  const ease=reduced.matches ? 1 : 1-Math.exp(-Math.max(1,t-lastFrame)/145);
+  lastFrame=t;
+  C.position.lerp(goal,ease);
+  look.lerp(target,ease);
   C.lookAt(look);
   R.render(S, C);
   requestAnimationFrame(frame);
@@ -1504,7 +1529,10 @@ function home() {
   goal.copy(eye);
   target.copy(aim);
   if (studying) camera([-0.3, 2.9, 3.35, -0.84, 1.89, -1]);
-  else if (innerWidth < 650) camera([1, 3.7, 6.9, -0.8, 2, -1]);
+  else if (innerWidth < innerHeight) {
+    yaw=.075;distance=10.25;eye.y=4.6;
+    camera([.76,4.6,9.22,-.35,1.55,-1]);
+  }
 }
 function welcome() {
   home();
@@ -1522,6 +1550,7 @@ function enter() {
   intro.hidden = true;
   document.body.classList.remove("landing");
   tools.hidden = false;
+  timer.classList.toggle("compact",innerWidth<=900||innerHeight<=540);
   home();
   if (!data.guide) {
     data.guide = true;
@@ -1611,7 +1640,7 @@ function openTool(k) {
   heading.textContent = label(k);
   body.innerHTML = "";
   category.textContent = "STUDY TOOLS";
-  let v = views[k] || (Number(k) || k === "Books" ? views.Notes : null);
+  let v = views[k] || (Number(k) || k === "Books" ? views.Books : null);
   if (v) camera(v);
   if (k === "Tasks") {
     tasks();
@@ -1754,15 +1783,25 @@ setInterval(() => {
 const ray = new T.Raycaster(),
   clamp = T.MathUtils.clamp;
 function pick(e) {
+  const rect=view.getBoundingClientRect();
+  C.updateMatrixWorld();
   ray.setFromCamera(
     {
-      x: (e.clientX / innerWidth) * 2 - 1,
-      y: 1 - (e.clientY / innerHeight) * 2,
+      x: ((e.clientX-rect.left) / rect.width) * 2 - 1,
+      y: 1 - ((e.clientY-rect.top) / rect.height) * 2,
     },
     C,
   );
-  return ray.intersectObjects(S.children, false).find((o) => o.object.visible)
-    ?.object.name;
+  const hit=ray.intersectObjects(S.children,false).find(o=>o.object.visible)?.object;
+  if(!hit)return "";
+  // Give the thin notebook cover a touch-friendly margin on the desk.
+  if(hit.name==="Desk"||!hit.name){
+    const p=V(-.06,1.49,-.13).project(C);
+    const dx=e.clientX-rect.left-(1+p.x)*rect.width/2;
+    const dy=e.clientY-rect.top-(1-p.y)*rect.height/2;
+    if(p.z<1&&p.z>0&&Math.abs(dx)<22&&Math.abs(dy)<21)return "Notes";
+  }
+  return hit.name;
 }
 function orbit() {
   goal.set(
@@ -1784,10 +1823,9 @@ function gap() {
 }
 view.oncontextmenu = (e) => e.preventDefault();
 view.onpointerdown = (e) => {
-  if (!intro.hidden) return;
   view.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, e);
-  drag = [e.x, e.y, yaw, eye.y, target.x, e.button];
+  drag = [e.x, e.y, yaw, eye.y, target.x, e.button, pick(e),e.pointerType==="touch"?13:6];
   if (pointers.size === 2) {
     pinch = gap();
     drag = null;
@@ -1804,6 +1842,7 @@ view.onpointermove = (e) => {
   }
   if (drag) {
     tip.hidden = true;
+    if(Math.hypot(e.x-drag[0],e.y-drag[1])<drag[7])return;
     if (panel.hidden) {
       if (drag[5] === 2)
         target.x = clamp(drag[4] - (e.x - drag[0]) * 0.009, -3, 3);
@@ -1831,11 +1870,13 @@ view.onpointerup = (e) => {
   pointers.delete(e.pointerId);
   if (
     drag &&
-    !tools.hidden &&
+    (!tools.hidden || !intro.hidden) &&
     drag[5] === 0 &&
-    Math.hypot(e.x - drag[0], e.y - drag[1]) < 6
-  )
-    openTool(pick(e));
+    Math.hypot(e.x - drag[0], e.y - drag[1]) < drag[7]
+  ){
+    const k=drag[6]||pick(e);
+    if(k){if(!intro.hidden)enter();openTool(k)}
+  }
   drag = null;
 };
 view.onpointercancel = (e) => {
@@ -1875,6 +1916,13 @@ onkeydown = (e) => {
     orbit();
   }
 };
+let portrait=innerWidth<innerHeight;
+addEventListener("resize",()=>{
+  const next=innerWidth<innerHeight;
+  if(portrait!==next&&!drawer){if(!intro.hidden)welcome();else home()}
+  portrait=next;
+  if(innerWidth<=900||innerHeight<=540)timer.classList.add("compact")
+});
 apply();
 showTime();
 welcome();
