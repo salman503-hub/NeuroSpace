@@ -1,31 +1,30 @@
-# NeuroSpace
+# NeuroSpace Premium | Virtual study room
 
-[Open the 3D study room](https://neurospace-study-ue.vercel.app/) · [Download the source](https://github.com/salman503-hub/NeuroSpace/archive/refs/heads/main.zip)
+[Open the live application](https://neurospace-study-ue.vercel.app/) · [Download the project](https://github.com/salman503-hub/NeuroSpace/archive/refs/heads/main.zip)
 
-NeuroSpace is a Human–Computer Interaction and Computer Graphics mini project. A student can select a task on a virtual laptop, start a focus session and draw on a whiteboard while the timer runs. The bottom toolbar provides another way to reach the same tools.
+A browser-based HCI and Computer Graphics mini project. The 3D room and the toolbar are two routes to the same study tools. No account, build step or external asset server is needed.
 
-## Run locally
+## Launch
 
-Extract the source ZIP and open index.html in a desktop browser with WebGL enabled. Three.js is embedded, so no package installation, account or network connection is required. For a local HTTP origin, run `python -m http.server 8000` in the extracted folder and open http://localhost:8000.
+Extract the source ZIP and open index.html in a browser with WebGL enabled. All assets are embedded. A local server is optional.
 
-## Classroom walkthrough
+## Guided demo
 
-1. Drag to orbit, scroll to zoom and click the laptop. Select a task by its name. The checkbox marks it complete.
-2. Press Escape, choose **30s demo** and start the timer. A normal focus session takes 25 minutes.
-3. Open the bookshelf to write a note. On the whiteboard, draw a line and try Undo. Escape returns to the room.
-4. Click the headphones to mix rain and music. The lamp switches the desk light. The top controls change weather and time of day.
-5. Review the completion panel. Only completed 25-minute sessions increase focus totals and grow the plant. Breaks last five minutes.
+1. Enter the room. Drag to orbit, right-drag to pan and scroll or pinch to zoom. Arrow keys and +/− also move the camera. Escape returns to the desk. H hides the interface.
+2. Select the laptop, add a task, and click its name. The checkbox records completion separately.
+3. Choose Timer, then 30s demo and Start. The demo leaves study totals unchanged. The standard focus session is 25 minutes. Custom sessions accept 1–180 minutes. Breaks last 5 or 15 minutes.
+4. Click a book to see its category and study prompt. The 53 numbered volumes use six sample topics. Use Notes to write and Board to draw. Test Undo before leaving the board.
+5. Toggle the lamp and adjust its brightness. Choose Customize for room materials, daylight, weather, artwork and desk finish. Reset room preserves study records.
+6. Try Study Mode for warm lighting and fewer distractions. It temporarily overrides weather and lighting. Switch it off to restore the previous scene.
+7. Open Sounds, select a soundscape and press Play. Audio is synthesized locally and starts silent. Try the mute and volume controls. Click the wall clock for local time or move the chair through Objects.
 
-## Implementation
+## Architecture
 
-The second script in index.html contains the application. Three.js builds the scene from primitives and canvas textures. The frame loop interpolates the camera, updates the clock and animates precipitation. Raycasting maps pointer input to named meshes. HTML controls, Canvas 2D and Web Audio provide the tools.
+The four script blocks inside index.html contain the bundled Three.js engine, the 3D scene, study tools and interaction handlers. CSS, fonts and licence notices are embedded. The docs directory contains a standalone copy for optional Pages hosting.
 
-The browser stores tasks, notes, board image and totals under `nsStudy` in localStorage. Data stays in the current browser and origin. File URL storage may vary. Refreshing cancels the active timer. No cloud sync or shared accounts.
+The nsStudy localStorage entry holds tasks, notes, board image, totals and preferences in the current browser. No cloud sync. Timers stop on reload. Clearing browser data can remove work. The room uses stylised procedural geometry. Test performance on the presentation laptop. If rendering fails, check WebGL and hardware acceleration.
 
-## Checks and limitations
 
-Test on desktop first. If the scene cannot start, check graphics acceleration and WebGL support. Small screens and assistive technologies require further evaluation. Confirm that a drawing survives reload, deleting a task asks for confirmation, and demo sessions leave totals unchanged.
+## Hosting
 
-## Deployment and attribution
-
-Serve index.html as a static site without a build step. The current Vercel deployment was uploaded directly. Redeploy after editing the source. The bundled Three.js library is covered by [its MIT license](THREE-LICENSE.txt).
+The root index.html is deployed directly to the neurospace-study-ue Vercel project. Redeploy after changing files. The live application requires no user account.
